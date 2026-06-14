@@ -1,0 +1,377 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Convertidor de Audio M4A a MP3</title>
+    <!-- Cargamos Tailwind CSS para los estilos -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Cargamos los íconos de Lucide -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+</head>
+<body class="min-h-screen bg-slate-50 flex items-center justify-center p-4 font-sans text-slate-800">
+
+    <div class="max-w-xl w-full bg-white rounded-2xl shadow-xl overflow-hidden border border-slate-100">
+        
+        <!-- Header -->
+        <div class="bg-gradient-to-r from-blue-600 to-indigo-700 p-6 text-white text-center">
+            <h1 class="text-2xl font-bold flex items-center justify-center gap-2">
+                <i data-lucide="refresh-cw" class="w-6 h-6"></i>
+                AudioTransform
+            </h1>
+            <p class="text-blue-100 mt-2 text-sm">Convierte tus archivos .m4a a .mp3 al instante y sin perder calidad.</p>
+        </div>
+
+        <div class="p-8 relative">
+            
+            <!-- VISTA 1: Subida de archivo (Drag & Drop) -->
+            <div id="view-upload" class="block">
+                <div id="dropzone" class="border-2 border-dashed border-slate-300 rounded-xl p-10 text-center transition-colors cursor-pointer hover:border-blue-400 hover:bg-slate-50">
+                    <i data-lucide="upload-cloud" id="upload-icon" class="w-16 h-16 mx-auto mb-4 text-slate-400"></i>
+                    <h3 class="text-lg font-medium mb-1">Arrastra tu archivo aquí</h3>
+                    <p class="text-sm text-slate-500 mb-4">o haz clic para buscar en tu dispositivo</p>
+                    <span class="inline-block bg-blue-600 text-white px-5 py-2 rounded-lg text-sm font-medium hover:bg-blue-700 transition">
+                        Seleccionar archivo .m4a
+                    </span>
+                    <input type="file" id="file-input" accept="audio/mp4,audio/x-m4a,audio/*,.m4a" class="hidden" />
+                </div>
+            </div>
+
+            <!-- VISTA 2: Configuración -->
+            <div id="view-settings" class="hidden space-y-6">
+                <div class="flex items-center gap-4 bg-slate-50 p-4 rounded-xl border border-slate-200">
+                    <div class="bg-blue-100 p-3 rounded-lg text-blue-600">
+                        <i data-lucide="file-audio" class="w-8 h-8"></i>
+                    </div>
+                    <div class="flex-1 overflow-hidden">
+                        <h4 id="file-name" class="font-semibold truncate text-slate-700">archivo.m4a</h4>
+                        <p id="file-size" class="text-xs text-slate-500">0.00 MB</p>
+                    </div>
+                    <button id="btn-change-file" class="text-sm text-red-500 hover:text-red-700 font-medium px-2">
+                        Cambiar
+                    </button>
+                </div>
+
+                <div class="space-y-3">
+                    <label class="flex items-center gap-2 text-sm font-medium text-slate-700">
+                        <i data-lucide="settings" class="w-4 h-4"></i> Calidad de salida (MP3)
+                    </label>
+                    <div class="grid grid-cols-2 sm:grid-cols-4 gap-2" id="bitrate-options">
+                        <button data-kbps="128" class="bitrate-btn py-2 px-3 rounded-lg border border-slate-200 text-slate-600 text-sm font-medium transition hover:bg-slate-50">128 kbps</button>
+                        <button data-kbps="192" class="bitrate-btn py-2 px-3 rounded-lg border border-slate-200 text-slate-600 text-sm font-medium transition hover:bg-slate-50">192 kbps</button>
+                        <button data-kbps="256" class="bitrate-btn py-2 px-3 rounded-lg border border-slate-200 text-slate-600 text-sm font-medium transition hover:bg-slate-50">256 kbps</button>
+                        <button data-kbps="320" class="bitrate-btn py-2 px-3 rounded-lg border border-blue-600 bg-blue-50 text-blue-700 text-sm font-medium transition">320 kbps</button>
+                    </div>
+                    <p id="quality-hint" class="text-xs text-green-600 mt-1 block">✓ 320 kbps es la calidad máxima (prácticamente sin pérdida).</p>
+                </div>
+
+                <button id="btn-convert" class="w-full bg-blue-600 text-white py-3 rounded-xl font-semibold hover:bg-blue-700 transition flex items-center justify-center gap-2 shadow-lg shadow-blue-200">
+                    Convertir a MP3
+                </button>
+            </div>
+
+            <!-- VISTA 3: Procesando -->
+            <div id="view-processing" class="hidden py-8 flex-col items-center justify-center text-center space-y-4">
+                <i data-lucide="loader-2" class="w-12 h-12 text-blue-600 animate-spin mx-auto"></i>
+                <div>
+                    <h3 id="process-title" class="text-lg font-semibold text-slate-800">Analizando audio...</h3>
+                    <p id="process-desc" class="text-sm text-slate-500 mt-1">Extrayendo los datos de alta calidad. Esto puede tomar unos segundos.</p>
+                </div>
+                
+                <div id="progress-container" class="w-full max-w-xs mt-4 hidden mx-auto">
+                    <div class="h-2 w-full bg-slate-100 rounded-full overflow-hidden">
+                        <div id="progress-bar" class="h-full bg-blue-600 transition-all duration-300 ease-out rounded-full" style="width: 0%"></div>
+                    </div>
+                    <p id="progress-text" class="text-xs font-bold text-blue-600 mt-2">0%</p>
+                </div>
+            </div>
+
+            <!-- VISTA 4: Éxito -->
+            <div id="view-success" class="hidden py-6 flex-col items-center text-center space-y-5">
+                <div class="bg-green-100 p-4 rounded-full text-green-600 mb-2 mx-auto inline-block">
+                    <i data-lucide="check-circle" class="w-12 h-12"></i>
+                </div>
+                <div>
+                    <h3 class="text-xl font-bold text-slate-800">¡Conversión exitosa!</h3>
+                    <p class="text-slate-500 mt-1">Tu archivo MP3 está listo para descargar.</p>
+                </div>
+                
+                <a id="btn-download" href="#" download="audio.mp3" class="w-full bg-green-600 text-white py-3 rounded-xl font-semibold hover:bg-green-700 transition flex items-center justify-center gap-2 shadow-lg shadow-green-200">
+                    <i data-lucide="download" class="w-5 h-5"></i>
+                    Descargar MP3
+                </a>
+                
+                <button id="btn-reset-success" class="text-slate-500 text-sm font-medium hover:text-slate-800 transition mx-auto block mt-4">
+                    Convertir otro archivo
+                </button>
+            </div>
+
+            <!-- VISTA 5: Error -->
+            <div id="view-error" class="hidden py-6 flex-col items-center text-center space-y-4">
+                <i data-lucide="alert-circle" class="w-12 h-12 text-red-500 mx-auto"></i>
+                <h3 class="text-lg font-bold text-slate-800">Ups, algo salió mal</h3>
+                <p id="error-message" class="text-slate-600 text-sm">El archivo no es válido.</p>
+                <button id="btn-reset-error" class="mt-4 bg-slate-200 text-slate-700 py-2 px-6 rounded-lg font-semibold hover:bg-slate-300 transition mx-auto block">
+                    Intentar de nuevo
+                </button>
+            </div>
+
+        </div>
+        
+        <div class="bg-slate-50 p-4 text-center border-t border-slate-100 text-xs text-slate-400">
+            Toda la conversión se realiza en tu navegador. Ningún archivo se sube a internet.
+        </div>
+    </div>
+
+    <script>
+        // Inicializar íconos
+        lucide.createIcons();
+
+        // Variables de estado
+        let currentFile = null;
+        let selectedBitrate = 320;
+        let workerInstance = null;
+        let currentDownloadUrl = null;
+
+        // Referencias del DOM
+        const views = {
+            upload: document.getElementById('view-upload'),
+            settings: document.getElementById('view-settings'),
+            processing: document.getElementById('view-processing'),
+            success: document.getElementById('view-success'),
+            error: document.getElementById('view-error')
+        };
+
+        const dropzone = document.getElementById('dropzone');
+        const fileInput = document.getElementById('file-input');
+        const uploadIcon = document.getElementById('upload-icon');
+        
+        const fileNameEl = document.getElementById('file-name');
+        const fileSizeEl = document.getElementById('file-size');
+        const bitrateBtns = document.querySelectorAll('.bitrate-btn');
+        const qualityHint = document.getElementById('quality-hint');
+        
+        const processTitle = document.getElementById('process-title');
+        const processDesc = document.getElementById('process-desc');
+        const progressContainer = document.getElementById('progress-container');
+        const progressBar = document.getElementById('progress-bar');
+        const progressText = document.getElementById('progress-text');
+        
+        const btnConvert = document.getElementById('btn-convert');
+        const btnChangeFile = document.getElementById('btn-change-file');
+        const btnDownload = document.getElementById('btn-download');
+        const btnResetSuccess = document.getElementById('btn-reset-success');
+        const btnResetError = document.getElementById('btn-reset-error');
+        const errorMessageEl = document.getElementById('error-message');
+
+        // Lógica del Web Worker en texto para no depender de archivos externos
+        const workerCode = `
+            importScripts('https://cdnjs.cloudflare.com/ajax/libs/lamejs/1.2.1/lame.min.js');
+
+            function floatTo16BitPCM(input) {
+                let output = new Int16Array(input.length);
+                for (let i = 0; i < input.length; i++) {
+                    let s = Math.max(-1, Math.min(1, input[i]));
+                    output[i] = s < 0 ? s * 0x8000 : s * 0x7FFF;
+                }
+                return output;
+            }
+
+            self.onmessage = function(e) {
+                const left = e.data.left;
+                const right = e.data.right;
+                const sampleRate = e.data.sampleRate;
+                const kbps = e.data.kbps;
+                
+                const channels = right ? 2 : 1;
+                const encoder = new lamejs.Mp3Encoder(channels, sampleRate, kbps);
+                const sampleBlockSize = 1152; 
+                const mp3Data = [];
+
+                const leftInt = floatTo16BitPCM(left);
+                const rightInt = right ? floatTo16BitPCM(right) : null;
+                const totalSamples = leftInt.length;
+
+                for (let i = 0; i < totalSamples; i += sampleBlockSize) {
+                    let leftChunk = leftInt.subarray(i, i + sampleBlockSize);
+                    let rightChunk = rightInt ? rightInt.subarray(i, i + sampleBlockSize) : null;
+                    
+                    let mp3buf = encoder.encodeBuffer(leftChunk, rightChunk || leftChunk);
+                    if (mp3buf.length > 0) mp3Data.push(mp3buf);
+                    
+                    if (i % (sampleBlockSize * 40) === 0) {
+                        self.postMessage({ type: 'progress', progress: Math.round((i / totalSamples) * 100) });
+                    }
+                }
+                
+                const mp3buf = encoder.flush();
+                if (mp3buf.length > 0) mp3Data.push(mp3buf);
+                
+                self.postMessage({ type: 'done', mp3Data: mp3Data });
+            };
+        `;
+
+        // Funciones de utilidad de la interfaz
+        function showView(viewName) {
+            Object.values(views).forEach(v => {
+                v.classList.remove('block', 'flex');
+                v.classList.add('hidden');
+            });
+            const view = views[viewName];
+            if(viewName === 'processing' || viewName === 'success' || viewName === 'error') {
+                view.classList.add('flex');
+                view.classList.remove('hidden');
+            } else {
+                view.classList.add('block');
+                view.classList.remove('hidden');
+            }
+        }
+
+        function resetApp() {
+            currentFile = null;
+            if(currentDownloadUrl) {
+                URL.revokeObjectURL(currentDownloadUrl);
+                currentDownloadUrl = null;
+            }
+            if(workerInstance) {
+                workerInstance.terminate();
+                workerInstance = null;
+            }
+            fileInput.value = '';
+            showView('upload');
+        }
+
+        function showError(msg) {
+            errorMessageEl.textContent = msg;
+            showView('error');
+        }
+
+        // Eventos de Drag & Drop
+        dropzone.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            dropzone.classList.add('border-blue-500', 'bg-blue-50');
+            uploadIcon.classList.add('text-blue-500');
+            uploadIcon.classList.remove('text-slate-400');
+        });
+
+        dropzone.addEventListener('dragleave', () => {
+            dropzone.classList.remove('border-blue-500', 'bg-blue-50');
+            uploadIcon.classList.remove('text-blue-500');
+            uploadIcon.classList.add('text-slate-400');
+        });
+
+        dropzone.addEventListener('drop', (e) => {
+            e.preventDefault();
+            dropzone.classList.remove('border-blue-500', 'bg-blue-50');
+            uploadIcon.classList.remove('text-blue-500');
+            uploadIcon.classList.add('text-slate-400');
+            if (e.dataTransfer.files.length) handleFile(e.dataTransfer.files[0]);
+        });
+
+        dropzone.addEventListener('click', () => fileInput.click());
+        
+        fileInput.addEventListener('change', (e) => {
+            if (e.target.files.length) handleFile(e.target.files[0]);
+        });
+
+        function handleFile(file) {
+            if (!file.type.includes('audio') && !file.name.toLowerCase().endsWith('.m4a')) {
+                showError('Por favor, selecciona un archivo de audio válido (.m4a).');
+                return;
+            }
+            currentFile = file;
+            fileNameEl.textContent = file.name;
+            fileSizeEl.textContent = (file.size / (1024 * 1024)).toFixed(2) + ' MB';
+            showView('settings');
+        }
+
+        // Selección de calidad
+        bitrateBtns.forEach(btn => {
+            btn.addEventListener('click', (e) => {
+                // Quitar estilos activos
+                bitrateBtns.forEach(b => {
+                    b.classList.remove('border-blue-600', 'bg-blue-50', 'text-blue-700');
+                    b.classList.add('border-slate-200', 'text-slate-600');
+                });
+                // Añadir estilos activos al clickeado
+                const target = e.target;
+                target.classList.remove('border-slate-200', 'text-slate-600');
+                target.classList.add('border-blue-600', 'bg-blue-50', 'text-blue-700');
+                
+                selectedBitrate = parseInt(target.dataset.kbps);
+                qualityHint.classList.toggle('hidden', selectedBitrate !== 320);
+            });
+        });
+
+        // Botones de control
+        btnChangeFile.addEventListener('click', resetApp);
+        btnResetSuccess.addEventListener('click', resetApp);
+        btnResetError.addEventListener('click', resetApp);
+
+        // Proceso de conversión
+        btnConvert.addEventListener('click', async () => {
+            if (!currentFile) return;
+
+            showView('processing');
+            processTitle.textContent = 'Analizando audio...';
+            processDesc.textContent = 'Extrayendo los datos de alta calidad. Esto puede tomar unos segundos.';
+            progressContainer.classList.add('hidden');
+
+            try {
+                // 1. Leer buffer
+                const arrayBuffer = await currentFile.arrayBuffer();
+
+                // 2. Decodificar audio
+                const AudioContext = window.AudioContext || window.webkitAudioContext;
+                const audioCtx = new AudioContext();
+                const audioBuffer = await audioCtx.decodeAudioData(arrayBuffer);
+
+                // 3. Preparar vista de codificación
+                processTitle.textContent = 'Codificando a MP3...';
+                processDesc.textContent = 'Procesando localmente, por favor no cierres la ventana.';
+                progressContainer.classList.remove('hidden');
+                progressBar.style.width = '0%';
+                progressText.textContent = '0%';
+
+                // 4. Iniciar Worker
+                const blob = new Blob([workerCode], { type: 'application/javascript' });
+                const workerUrl = URL.createObjectURL(blob);
+                
+                if (workerInstance) workerInstance.terminate();
+                workerInstance = new Worker(workerUrl);
+
+                workerInstance.onmessage = (e) => {
+                    const data = e.data;
+                    if (data.type === 'progress') {
+                        progressBar.style.width = data.progress + '%';
+                        progressText.textContent = data.progress + '%';
+                    } else if (data.type === 'done') {
+                        const mp3Blob = new Blob(data.mp3Data, { type: 'audio/mp3' });
+                        currentDownloadUrl = URL.createObjectURL(mp3Blob);
+                        
+                        btnDownload.href = currentDownloadUrl;
+                        btnDownload.download = currentFile.name.replace(/\.[^/.]+$/, "") + ".mp3";
+                        
+                        showView('success');
+                        workerInstance.terminate();
+                        URL.revokeObjectURL(workerUrl);
+                    }
+                };
+
+                // 5. Enviar datos al worker
+                workerInstance.postMessage({
+                    left: audioBuffer.getChannelData(0),
+                    right: audioBuffer.numberOfChannels > 1 ? audioBuffer.getChannelData(1) : null,
+                    sampleRate: audioBuffer.sampleRate,
+                    kbps: selectedBitrate
+                });
+
+            } catch (err) {
+                console.error(err);
+                showError('Hubo un error al decodificar el archivo. Asegúrate de que no esté corrupto y de usar un navegador compatible.');
+            }
+        });
+
+    </script>
+</body>
+</html>
